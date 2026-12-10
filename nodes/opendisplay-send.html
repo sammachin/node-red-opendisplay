@@ -1,0 +1,81 @@
+<script type="text/javascript">
+    RED.nodes.registerType('opendisplay-send', {
+        category: 'OpenDisplay',
+        color: '#c7e9c0',
+        defaults: {
+            name: { value: '' },
+            device: { value: '', type: 'opendisplay-device', required: true },
+            refresh: { value: '0' },
+            dither: { value: 'floyd-steinberg' },
+            palette: { value: 'ideal' },
+            compress: { value: true }
+        },
+        inputs: 1,
+        outputs: 1,
+        icon: 'font-awesome/fa-bluetooth-b',
+        align: 'right',
+        paletteLabel: 'send',
+        label: function () { return this.name || 'send to display'; }
+    });
+</script>
+
+<script type="text/html" data-template-name="opendisplay-send">
+    <div class="form-row">
+        <label for="node-input-name"><i class="fa fa-tag"></i> Name</label>
+        <input type="text" id="node-input-name" placeholder="Name">
+    </div>
+    <div class="form-row">
+        <label for="node-input-device"><i class="fa fa-tablet"></i> Display</label>
+        <input type="text" id="node-input-device">
+    </div>
+    <div class="form-row">
+        <label for="node-input-refresh"><i class="fa fa-refresh"></i> Refresh</label>
+        <select id="node-input-refresh" style="width:70%">
+            <option value="0">Full (best quality, slower)</option>
+            <option value="1">Fast (if the panel supports it)</option>
+        </select>
+    </div>
+    <div class="form-row">
+        <label for="node-input-compress">&nbsp;</label>
+        <input type="checkbox" id="node-input-compress" style="width:auto; margin:0">
+        <span>Compress when the display supports it</span>
+    </div>
+    <div class="form-row">
+        <label for="node-input-dither"><i class="fa fa-th"></i> PNG input</label>
+        <select id="node-input-dither" style="width:35%">
+            <option value="none">No dithering</option>
+            <option value="floyd-steinberg">Floyd–Steinberg</option>
+            <option value="atkinson">Atkinson</option>
+            <option value="stucki">Stucki</option>
+        </select>
+        <select id="node-input-palette" style="width:34%">
+            <option value="ideal">Ideal colours</option>
+            <option value="measured">Measured ink</option>
+        </select>
+    </div>
+</script>
+
+<script type="text/html" data-help-name="opendisplay-send">
+    <p>Uploads an image to an OpenDisplay e-paper display over Bluetooth and waits for the refresh to finish.</p>
+    <h3>Inputs</h3>
+    <dl class="message-properties">
+        <dt>opendisplay <span class="property-type">object</span></dt>
+        <dd>A packed frame from the <b>render</b> node.</dd>
+        <dt class="optional">payload <span class="property-type">buffer</span></dt>
+        <dd>Or a PNG image. It is centred on the panel and reduced to the panel's colours using the PNG input options.
+            Draw it at the size you see the display: the configured rotation is applied.</dd>
+        <dt class="optional">refresh <span class="property-type">number</span></dt>
+        <dd>0 for a full refresh, 1 for fast.</dd>
+    </dl>
+    <h3>Outputs</h3>
+    <dl class="message-properties">
+        <dt>payload <span class="property-type">object</span></dt>
+        <dd><code>{ bytes, sent, compressed, refreshConfirmed, seconds }</code> once the display has taken the image.
+            <code>refreshConfirmed</code> is false if the display closed the connection instead of reporting the refresh
+            (some WiFi firmware does this).</dd>
+    </dl>
+    <h3>Details</h3>
+    <p>A full refresh on a colour panel can take 20–40 seconds. If more images arrive while one is uploading,
+        only the newest is sent next.</p>
+    <p>Displays that are claimed or need an encryption key are not supported yet.</p>
+</script>

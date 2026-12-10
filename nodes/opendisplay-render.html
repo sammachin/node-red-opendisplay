@@ -1,0 +1,205 @@
+<script type="text/javascript">
+(function () {
+    const DEFAULT_TEMPLATE = `<div style="display:flex; flex-direction:column; flex:1; padding:32px; justify-content:space-between">
+  <div style="display:flex; font-size:40px; font-weight:700">{{payload.title}}</div>
+  <div style="display:flex; align-items:baseline">
+    <span style="font-size:160px; font-weight:700; color:#ff0000">{{payload.value}}</span>
+    <span style="font-size:48px; margin-left:12px">{{payload.unit}}</span>
+  </div>
+  <div style="display:flex; justify-content:space-between; font-size:24px">
+    <span style="color:#0000ff">{{payload.footer}}</span>
+    <span style="background:#ffff00; padding:4px 12px">updated {{payload.time}}</span>
+  </div>
+</div>`;
+    const DEFAULT_SAMPLE = `{
+  "payload": {
+    "title": "Living room",
+    "value": "21.4",
+    "unit": "°C",
+    "footer": "Humidity 48%",
+    "time": "09:30"
+  }
+}`;
+
+    RED.nodes.registerType('opendisplay-render', {
+        category: 'OpenDisplay',
+        color: '#c7e9c0',
+        defaults: {
+            name: { value: '' },
+            device: { value: '', type: 'opendisplay-device', required: true },
+            template: { value: DEFAULT_TEMPLATE },
+            sample: { value: DEFAULT_SAMPLE },
+            engine: { value: 'satori' },
+            dither: { value: 'none' },
+            palette: { value: 'ideal' },
+            antialias: { value: true },
+            output: { value: 'preview' },
+            chromiumPath: { value: '' },
+            fonts: { value: '[]' }
+        },
+        inputs: 1,
+        outputs: 1,
+        icon: 'font-awesome/fa-picture-o',
+        paletteLabel: 'render',
+        label: function () { return this.name || 'render display'; },
+        oneditprepare: function () {
+            const node = this;
+            node.templateEditor = RED.editor.createEditor({
+                id: 'node-input-od-template-editor', mode: 'ace/mode/html', value: node.template
+            });
+            node.sampleEditor = RED.editor.createEditor({
+                id: 'node-input-od-sample-editor', mode: 'ace/mode/json', value: node.sample || '{}'
+            });
+            const showChromium = () => $('.od-chromium-row').toggle($('#node-input-engine').val() === 'chromium');
+            $('#node-input-engine').on('change', showChromium);
+            showChromium();
+
+            $('#node-input-od-preview').on('click', function () {
+                const $out = $('#node-input-od-preview-out');
+                const $status = $('#node-input-od-preview-status');
+                const devId = $('#node-input-device').val();
+                const dev = RED.nodes.node(devId);
+                let display = null;
+                try { display = dev && dev.display ? JSON.parse(dev.display) : null; } catch (e) { /* ignore */ }
+                $status.text('Rendering…');
+                $.ajax({
+                    url: 'opendisplay/preview', method: 'POST', contentType: 'application/json',
+                    data: JSON.stringify({
+                        device: devId, display,
+                        template: node.templateEditor.getValue(),
+                        sample: node.sampleEditor.getValue(),
+                        engine: $('#node-input-engine').val(),
+                        dither: $('#node-input-dither').val(),
+                        palette: $('#node-input-palette').val(),
+                        antialias: $('#node-input-antialias').prop('checked'),
+                        chromiumPath: $('#node-input-chromiumPath').val(),
+                        fonts: $('#node-input-fonts').val()
+                    })
+                }).done(function (r) {
+                    $out.attr('src', 'data:image/png;base64,' + r.png).show();
+                    $status.text(`${r.width}x${r.height}, ${r.frameBytes} byte frame`);
+                }).fail(function (xhr) {
+                    $out.hide();
+                    $status.text('Preview failed: ' + ((xhr.responseJSON && xhr.responseJSON.error) || xhr.statusText));
+                });
+            });
+        },
+        oneditsave: function () {
+            this.template = this.templateEditor.getValue();
+            this.sample = this.sampleEditor.getValue();
+            $('#node-input-template').val(this.template);
+            $('#node-input-sample').val(this.sample);
+            this.templateEditor.destroy(); delete this.templateEditor;
+            this.sampleEditor.destroy(); delete this.sampleEditor;
+        },
+        oneditcancel: function () {
+            this.templateEditor.destroy(); delete this.templateEditor;
+            this.sampleEditor.destroy(); delete this.sampleEditor;
+        },
+        oneditresize: function (size) {
+            const rows = $('#dialog-form>div:not(.od-editor-row)');
+            let h = size.height;
+            rows.each(function () { h -= $(this).outerHeight(true); });
+            const edH = Math.max(150, Math.floor(h * 0.6));
+            $('#node-input-od-template-editor').css('height', edH + 'px');
+            if (this.templateEditor) this.templateEditor.resize();
+        }
+    });
+})();
+</script>
+
+<script type="text/html" data-template-name="opendisplay-render">
+    <div class="form-row">
+        <label for="node-input-name"><i class="fa fa-tag"></i> Name</label>
+        <input type="text" id="node-input-name" placeholder="Name">
+    </div>
+    <div class="form-row">
+        <label for="node-input-device"><i class="fa fa-tablet"></i> Display</label>
+        <input type="text" id="node-input-device">
+    </div>
+    <div class="form-row">
+        <label for="node-input-engine"><i class="fa fa-cogs"></i> Renderer</label>
+        <select id="node-input-engine" style="width:70%">
+            <option value="satori">Satori (light, flexbox CSS)</option>
+            <option value="chromium">Chromium (full HTML/CSS, needs puppeteer)</option>
+        </select>
+    </div>
+    <div class="form-row od-chromium-row">
+        <label for="node-input-chromiumPath"><i class="fa fa-chrome"></i> Chromium</label>
+        <input type="text" id="node-input-chromiumPath" placeholder="optional: /usr/bin/chromium-browser">
+    </div>
+    <div class="form-row">
+        <label for="node-input-dither"><i class="fa fa-th"></i> Dithering</label>
+        <select id="node-input-dither" style="width:35%">
+            <option value="none">None (crisp text)</option>
+            <option value="floyd-steinberg">Floyd–Steinberg</option>
+            <option value="atkinson">Atkinson</option>
+            <option value="stucki">Stucki</option>
+        </select>
+        <select id="node-input-palette" style="width:34%">
+            <option value="ideal">Ideal colours</option>
+            <option value="measured">Measured ink (photos)</option>
+        </select>
+    </div>
+    <div class="form-row">
+        <label for="node-input-antialias">&nbsp;</label>
+        <input type="checkbox" id="node-input-antialias" style="width:auto; margin:0">
+        <span>Anti-alias (Satori). Untick for hard-edged text on 2-colour panels.</span>
+    </div>
+    <div class="form-row">
+        <label for="node-input-output"><i class="fa fa-sign-out"></i> Output</label>
+        <select id="node-input-output" style="width:70%">
+            <option value="preview">msg.payload = PNG as it will appear</option>
+            <option value="raw">msg.payload = PNG before colour reduction</option>
+        </select>
+    </div>
+    <div class="form-row od-editor-row">
+        <label><i class="fa fa-code"></i> Template</label>
+        <div style="height:250px; min-height:150px" class="node-text-editor" id="node-input-od-template-editor"></div>
+    </div>
+    <div class="form-row od-editor-row">
+        <label><i class="fa fa-flask"></i> Sample msg</label>
+        <div style="height:120px" class="node-text-editor" id="node-input-od-sample-editor"></div>
+    </div>
+    <div class="form-row">
+        <button type="button" class="red-ui-button" id="node-input-od-preview"><i class="fa fa-eye"></i> Preview</button>
+        <span id="node-input-od-preview-status" style="margin-left:8px; font-size:0.9em"></span>
+    </div>
+    <div class="form-row">
+        <img id="node-input-od-preview-out" style="display:none; max-width:100%; border:1px solid var(--red-ui-secondary-border-color); image-rendering:pixelated">
+    </div>
+    <input type="hidden" id="node-input-template">
+    <input type="hidden" id="node-input-sample">
+    <input type="hidden" id="node-input-fonts">
+</script>
+
+<script type="text/html" data-help-name="opendisplay-render">
+    <p>Renders an HTML template with Mustache values from <code>msg</code> into an image for an OpenDisplay e-paper panel.</p>
+    <h3>Inputs</h3>
+    <dl class="message-properties">
+        <dt>payload <span class="property-type">any</span></dt>
+        <dd>Any message property can be used in the template, e.g. <code>{{payload.temperature}}</code>.</dd>
+        <dt class="optional">template <span class="property-type">string</span></dt>
+        <dd>Overrides the configured template.</dd>
+        <dt class="optional">dither / palette / engine <span class="property-type">string</span></dt>
+        <dd>Override the configured options for this message.</dd>
+    </dl>
+    <h3>Outputs</h3>
+    <dl class="message-properties">
+        <dt>payload <span class="property-type">buffer</span></dt>
+        <dd>A PNG of the image as it will look on the display (or before colour reduction).</dd>
+        <dt>opendisplay <span class="property-type">object</span></dt>
+        <dd>The packed frame, ready for the <b>send</b> node.</dd>
+    </dl>
+    <h3>Details</h3>
+    <p>The template is drawn at the size you see the display (rotation applied), with a white background.
+        Use <code>{{ }}</code> for HTML-escaped values and <code>{{{ }}}</code> for raw HTML.</p>
+    <p><b>Satori</b> supports a subset of CSS: every element with more than one child must use
+        <code>display:flex</code>; no grid or floats. Fonts: Inter (400, 700) is built in.
+        <b>Chromium</b> renders anything a browser can, but needs <code>npm install puppeteer</code>
+        in your Node-RED user directory and is heavy on small devices.</p>
+    <p>Use the panel's pure colours (<code>#000000</code>, <code>#ffffff</code>, <code>#ff0000</code>,
+        <code>#ffff00</code>, <code>#0000ff</code>, <code>#00ff00</code>) for crisp results. Other colours are matched to the nearest ink,
+        or dithered if dithering is on.</p>
+    <p>If several messages arrive while rendering, only the newest is rendered.</p>
+</script>

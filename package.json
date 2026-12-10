@@ -1,0 +1,46 @@
+{
+  "name": "@sammachin/node-red-opendisplay",
+  "version": "0.1.0",
+  "description": "Node-RED nodes to render HTML/Mustache templates and send them to OpenDisplay e-paper displays over BLE or WiFi",
+  "scripts": {
+    "test": "node --test test/"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/sammachin/node-red-opendisplay.git"
+  },
+  "keywords": [
+    "node-red",
+    "opendisplay",
+    "e-paper",
+    "epaper",
+    "eink",
+    "ble",
+    "bluetooth"
+  ],
+  "author": "Sam Machin",
+  "license": "MIT",
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "node-red": {
+    "version": ">=3.0.0",
+    "nodes": {
+      "opendisplay-device": "nodes/opendisplay-device.js",
+      "opendisplay-render": "nodes/opendisplay-render.js",
+      "opendisplay-send": "nodes/opendisplay-send.js"
+    }
+  },
+  "dependencies": {
+    "@fontsource/inter": "^5.3.1",
+    "@resvg/resvg-js": "^2.6.2",
+    "bonjour-service": "^1.4.4",
+    "mustache": "^4.2.0",
+    "pngjs": "^7.0.0",
+    "satori": "^0.64.3",
+    "satori-html": "^0.3.2"
+  },
+  "optionalDependencies": {
+    "@abandonware/noble": "^1.9.2-26"
+  }
+}

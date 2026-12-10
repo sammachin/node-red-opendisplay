@@ -1,0 +1,122 @@
+[
+  {
+    "id": "od-tab",
+    "type": "tab",
+    "label": "OpenDisplay example"
+  },
+  {
+    "id": "od-dev",
+    "type": "opendisplay-device",
+    "name": "Spectra 6",
+    "target": "",
+    "display": "",
+    "debug": false
+  },
+  {
+    "id": "od-inject",
+    "type": "inject",
+    "name": "every 15 min",
+    "props": [
+      {
+        "p": "payload"
+      }
+    ],
+    "repeat": "900",
+    "once": true,
+    "onceDelay": "5",
+    "topic": "",
+    "payload": "{\"title\":\"Living room\",\"value\":\"21.4\",\"unit\":\"°C\",\"footer\":\"Humidity 48%\"}",
+    "payloadType": "json",
+    "x": 130,
+    "y": 100,
+    "wires": [
+      [
+        "od-time"
+      ]
+    ],
+    "z": "od-tab"
+  },
+  {
+    "id": "od-time",
+    "type": "change",
+    "name": "add time",
+    "rules": [
+      {
+        "t": "set",
+        "p": "payload.time",
+        "pt": "msg",
+        "to": "$moment().format(\"HH:mm\")",
+        "tot": "jsonata"
+      }
+    ],
+    "x": 300,
+    "y": 100,
+    "wires": [
+      [
+        "od-render"
+      ]
+    ],
+    "z": "od-tab"
+  },
+  {
+    "id": "od-render",
+    "type": "opendisplay-render",
+    "name": "",
+    "device": "od-dev",
+    "template": "<div style=\"display:flex; flex-direction:column; flex:1; padding:32px; justify-content:space-between\">\n  <div style=\"display:flex; font-size:40px; font-weight:700\">{{payload.title}}</div>\n  <div style=\"display:flex; align-items:baseline\">\n    <span style=\"font-size:160px; font-weight:700; color:#ff0000\">{{payload.value}}</span>\n    <span style=\"font-size:48px; margin-left:12px\">{{payload.unit}}</span>\n  </div>\n  <div style=\"display:flex; justify-content:space-between; font-size:24px\">\n    <span style=\"color:#0000ff\">{{payload.footer}}</span>\n    <span style=\"background:#ffff00; padding:4px 12px\">updated {{payload.time}}</span>\n  </div>\n</div>",
+    "engine": "satori",
+    "dither": "none",
+    "palette": "ideal",
+    "antialias": true,
+    "output": "preview",
+    "x": 470,
+    "y": 100,
+    "wires": [
+      [
+        "od-send",
+        "od-image"
+      ]
+    ],
+    "z": "od-tab"
+  },
+  {
+    "id": "od-image",
+    "type": "debug",
+    "name": "preview PNG",
+    "active": false,
+    "complete": "payload",
+    "x": 670,
+    "y": 60,
+    "wires": [],
+    "z": "od-tab"
+  },
+  {
+    "id": "od-send",
+    "type": "opendisplay-send",
+    "name": "",
+    "device": "od-dev",
+    "refresh": "0",
+    "dither": "floyd-steinberg",
+    "palette": "ideal",
+    "compress": true,
+    "x": 660,
+    "y": 140,
+    "wires": [
+      [
+        "od-done"
+      ]
+    ],
+    "z": "od-tab"
+  },
+  {
+    "id": "od-done",
+    "type": "debug",
+    "name": "result",
+    "active": true,
+    "complete": "payload",
+    "x": 830,
+    "y": 140,
+    "wires": [],
+    "z": "od-tab"
+  }
+]

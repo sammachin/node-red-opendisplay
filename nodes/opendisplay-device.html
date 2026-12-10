@@ -1,0 +1,232 @@
+<script type="text/javascript">
+(function () {
+    const SCHEMES = [
+        [0, 'Black / White'], [1, 'Black / White / Red'], [2, 'Black / White / Yellow'],
+        [3, 'Black / White / Red / Yellow'], [4, '6-colour (Spectra 6)'], [5, '4-level grey'],
+        [6, '16-level grey'], [7, '7-colour'], [8, '6-colour (Spectra 6, split controllers)']
+    ];
+
+    function parseDisplay(s) { try { return s ? JSON.parse(s) : null; } catch (e) { return null; } }
+
+    RED.nodes.registerType('opendisplay-device', {
+        category: 'config',
+        defaults: {
+            name: { value: '' },
+            transport: { value: 'ble' },
+            target: { value: '', validate: function (v) { return $('#node-config-input-transport').length ? ($('#node-config-input-transport').val() === 'lan' || !!v) : (this.transport === 'lan' || !!v); } },
+            host: { value: '', validate: function (v) { return $('#node-config-input-transport').length ? ($('#node-config-input-transport').val() !== 'lan' || !!v) : (this.transport !== 'lan' || !!v); } },
+            port: { value: 2446, validate: RED.validators.number(true) },
+            display: { value: '' },
+            debug: { value: false }
+        },
+        label: function () {
+            const d = parseDisplay(this.display);
+            const addr = this.transport === 'lan' ? this.host : this.target;
+            return this.name || (addr ? addr + (d ? ` (${d.width}x${d.height})` : '') : 'OpenDisplay');
+        },
+        oneditprepare: function () {
+            const node = this;
+            const $scheme = $('#node-config-input-od-scheme');
+            SCHEMES.forEach(([v, l]) => $scheme.append($('<option>').val(v).text(l)));
+            const d = parseDisplay(node.display) || {};
+            node._display = d;
+            $('#node-config-input-od-width').val(d.width || '');
+            $('#node-config-input-od-height').val(d.height || '');
+            $scheme.val(d.colorScheme !== undefined ? d.colorScheme : 4);
+            $('#node-config-input-od-rotation').val(d.rotation || 0);
+            $('#node-config-input-od-compress').prop('checked', d.transmissionModes ? !!(d.transmissionModes & 3) : false);
+
+            const $status = $('#node-config-od-status');
+            const showTransport = function () {
+                const isLan = $('#node-config-input-transport').val() === 'lan';
+                $('.od-ble-row').toggle(!isLan);
+                $('.od-lan-row').toggle(isLan);
+                if (isLan) $list.hide(); else $('#node-config-od-lan-found').hide();
+            };
+            const $list = $('#node-config-od-found');
+
+            $('#node-config-od-scan').on('click', function () {
+                $status.text('Scanning for 6 seconds…');
+                $list.empty().hide();
+                $.getJSON('opendisplay/scan?seconds=6').done(function (devices) {
+                    if (!devices.length) { $status.text('No OpenDisplay devices found. Press the button on the display to wake it and try again.'); return; }
+                    $status.text(`Found ${devices.length}. Pick one:`);
+                    devices.forEach(function (dev) {
+                        const id = dev.address || dev.id;
+                        const label = `${dev.name || '(no name)'}  ${id}  ${dev.rssi} dBm`;
+                        $('<option>').val(dev.name || id).text(label).appendTo($list);
+                    });
+                    $list.show().val(null);
+                }).fail(function (xhr) {
+                    $status.text('Scan failed: ' + ((xhr.responseJSON && xhr.responseJSON.error) || xhr.statusText));
+                });
+            });
+            $list.on('change', function () { $('#node-config-input-target').val($list.val()); });
+
+            const $lanList = $('#node-config-od-lan-found');
+            let lanFound = [];
+            $('#node-config-od-discover').on('click', function () {
+                $status.text('Looking for displays on the network…');
+                $lanList.empty().hide();
+                $.getJSON('opendisplay/discover?seconds=4').done(function (devices) {
+                    lanFound = devices;
+                    if (!devices.length) { $status.text('No displays found. Check the display is on WiFi and on the same network.'); return; }
+                    $status.text(`Found ${devices.length}. Pick one:`);
+                    devices.forEach(function (dev, i) {
+                        const extra = [dev.fw && 'fw ' + dev.fw, dev.tls && 'TLS (not supported yet)'].filter(Boolean).join(', ');
+                        $('<option>').val(i).text(`${dev.name}  ${dev.host}:${dev.port}${extra ? '  (' + extra + ')' : ''}`).appendTo($lanList);
+                    });
+                    $lanList.show().val(null);
+                }).fail(function (xhr) {
+                    $status.text('Scan failed: ' + ((xhr.responseJSON && xhr.responseJSON.error) || xhr.statusText));
+                });
+            });
+            $lanList.on('change', function () {
+                const dev = lanFound[Number($lanList.val())];
+                if (!dev) return;
+                $('#node-config-input-host').val(dev.host);
+                $('#node-config-input-port').val(dev.port);
+                if (!$('#node-config-input-name').val()) $('#node-config-input-name').val(dev.name);
+                if (dev.tls) $status.text(`${dev.name} requires TLS, which these nodes do not support yet.`);
+            });
+            if (!node.transport) $('#node-config-input-transport').val('ble');
+            $('#node-config-input-transport').on('change', showTransport);
+            showTransport();
+
+            $('#node-config-od-read').on('click', function () {
+                const req = {
+                    transport: $('#node-config-input-transport').val(),
+                    target: $('#node-config-input-target').val().trim(),
+                    host: $('#node-config-input-host').val().trim(),
+                    port: $('#node-config-input-port').val()
+                };
+                if (req.transport === 'lan' ? !req.host : !req.target) { $status.text(req.transport === 'lan' ? 'Enter the display\'s IP address first.' : 'Enter or scan for a display first.'); return; }
+                $status.text('Connecting and reading settings…');
+                $.ajax({ url: 'opendisplay/read', method: 'POST', contentType: 'application/json', data: JSON.stringify(req) })
+                    .done(function (r) {
+                        node._display = r.display;
+                        $('#node-config-input-od-width').val(r.display.width);
+                        $('#node-config-input-od-height').val(r.display.height);
+                        $scheme.val(r.display.colorScheme);
+                        $('#node-config-input-od-rotation').val(r.display.rotation);
+                        $('#node-config-input-od-compress').prop('checked', !!(r.display.transmissionModes & 3));
+                        const fw = r.firmware && r.firmware.major !== undefined ? `, firmware ${r.firmware.major}.${r.firmware.minor}` : '';
+                        $status.text(`Read: ${r.display.width}x${r.display.height} ${r.schemeName}, draw at ${r.logical.width}x${r.logical.height}, ${r.frameSize} byte frame${fw}.`);
+                    })
+                    .fail(function (xhr) {
+                        $status.text('Read failed: ' + ((xhr.responseJSON && xhr.responseJSON.error) || xhr.statusText));
+                    });
+            });
+        },
+        oneditsave: function () {
+            const d = Object.assign({}, this._display || {});
+            const w = parseInt($('#node-config-input-od-width').val(), 10);
+            const h = parseInt($('#node-config-input-od-height').val(), 10);
+            if (w > 0 && h > 0) {
+                d.width = w;
+                d.height = h;
+                d.colorScheme = parseInt($('#node-config-input-od-scheme').val(), 10);
+                d.rotation = parseInt($('#node-config-input-od-rotation').val(), 10);
+                const comp = $('#node-config-input-od-compress').prop('checked');
+                d.transmissionModes = comp ? ((d.transmissionModes || 0) | 1) : ((d.transmissionModes || 0) & ~3);
+                d.layout = d.layout || {};
+                $('#node-config-input-display').val(JSON.stringify(d));
+            } else {
+                $('#node-config-input-display').val('');
+            }
+        }
+    });
+})();
+</script>
+
+<script type="text/html" data-template-name="opendisplay-device">
+    <div class="form-row">
+        <label for="node-config-input-name"><i class="fa fa-tag"></i> Name</label>
+        <input type="text" id="node-config-input-name" placeholder="Name">
+    </div>
+    <div class="form-row">
+        <label for="node-config-input-transport"><i class="fa fa-exchange"></i> Connect via</label>
+        <select id="node-config-input-transport" style="width:70%">
+            <option value="ble">Bluetooth LE</option>
+            <option value="lan">WiFi / LAN (TCP)</option>
+        </select>
+    </div>
+    <div class="form-row od-lan-row">
+        <label for="node-config-input-host"><i class="fa fa-wifi"></i> Address</label>
+        <input type="text" id="node-config-input-host" placeholder="inkyframe.local or 192.168.1.154" style="width:45%">
+        port <input type="number" id="node-config-input-port" style="width:70px">
+    </div>
+    <div class="form-row od-lan-row">
+        <label></label>
+        <button type="button" class="red-ui-button" id="node-config-od-discover"><i class="fa fa-search"></i> Scan network</button>
+    </div>
+    <div class="form-row od-lan-row">
+        <label></label>
+        <select id="node-config-od-lan-found" size="4" style="width:70%; display:none"></select>
+    </div>
+    <div class="form-row od-ble-row">
+        <label for="node-config-input-target"><i class="fa fa-bluetooth-b"></i> Display</label>
+        <input type="text" id="node-config-input-target" placeholder="OD123ABC, MAC address or BLE id" style="width:50%">
+        <button type="button" class="red-ui-button" id="node-config-od-scan"><i class="fa fa-search"></i> Scan</button>
+    </div>
+    <div class="form-row od-ble-row">
+        <label></label>
+        <select id="node-config-od-found" size="4" style="width:70%; display:none"></select>
+    </div>
+    <div class="form-row">
+        <label></label>
+        <button type="button" class="red-ui-button" id="node-config-od-read"><i class="fa fa-download"></i> Read settings from display</button>
+    </div>
+    <div class="form-row">
+        <label></label>
+        <span id="node-config-od-status" style="font-size:0.9em; color:var(--red-ui-secondary-text-color)"></span>
+    </div>
+    <hr>
+    <div class="form-row">
+        <label for="node-config-input-od-width"><i class="fa fa-arrows-h"></i> Panel size</label>
+        <input type="number" id="node-config-input-od-width" style="width:80px" placeholder="width"> x
+        <input type="number" id="node-config-input-od-height" style="width:80px" placeholder="height"> px (native)
+    </div>
+    <div class="form-row">
+        <label for="node-config-input-od-scheme"><i class="fa fa-paint-brush"></i> Colours</label>
+        <select id="node-config-input-od-scheme" style="width:70%"></select>
+    </div>
+    <div class="form-row">
+        <label for="node-config-input-od-rotation"><i class="fa fa-repeat"></i> Rotation</label>
+        <select id="node-config-input-od-rotation" style="width:70%">
+            <option value="0">0°</option>
+            <option value="1">90° clockwise</option>
+            <option value="2">180°</option>
+            <option value="3">270° clockwise</option>
+        </select>
+    </div>
+    <div class="form-row">
+        <label for="node-config-input-od-compress">&nbsp;</label>
+        <input type="checkbox" id="node-config-input-od-compress" style="width:auto; margin:0">
+        <span>Display accepts compressed uploads</span>
+    </div>
+    <div class="form-row">
+        <label for="node-config-input-debug">&nbsp;</label>
+        <input type="checkbox" id="node-config-input-debug" style="width:auto; margin:0">
+        <span>Log traffic to the display</span>
+    </div>
+    <input type="hidden" id="node-config-input-display">
+</script>
+
+<script type="text/html" data-help-name="opendisplay-device">
+    <p>An OpenDisplay e-paper display, reached over Bluetooth LE or WiFi.</p>
+    <h3>Setup</h3>
+    <ol>
+        <li>Press <b>Scan</b> to list nearby displays (names start with <code>OD</code>) and pick one, or type its name,
+            MAC address (Linux) or BLE id (macOS).</li>
+        <li>Press <b>Read settings from display</b> to fetch its resolution, colours and rotation.
+            They are saved with the flow so templates can render without connecting.</li>
+    </ol>
+    <p><b>WiFi</b>: displays whose firmware runs the LAN server (log shows <code>lan: listening on port 2446</code>)
+        can be reached by IP address or hostname. <b>Scan network</b> finds displays that advertise
+        <code>_opendisplay._tcp</code> over mDNS. Uploads use ~4&nbsp;KB chunks instead of 230 bytes, so they are much faster.
+        Plain TCP only; TLS is not supported yet.</p>
+    <p>If the settings are left empty they are read from the display the first time they are needed.</p>
+    <p>Rotation is how the panel is mounted. Templates are drawn in the orientation you look at:
+        a 800x480 panel rotated 90° is drawn at 480x800.</p>
+</script>

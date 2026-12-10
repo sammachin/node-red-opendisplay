@@ -1,0 +1,124 @@
+[
+  {
+    "id": "odc-tab",
+    "type": "tab",
+    "label": "OpenDisplay charts"
+  },
+  {
+    "id": "odc-dev",
+    "type": "opendisplay-device",
+    "name": "My display",
+    "transport": "lan",
+    "target": "",
+    "host": "",
+    "port": 2446,
+    "display": "",
+    "debug": false
+  },
+  {
+    "id": "odc-comment",
+    "type": "comment",
+    "z": "odc-tab",
+    "name": "Chart helpers: gauge, ring, progress, sparkline, bars",
+    "info": "Open the render node to see the template. Each helper takes JSON options, e.g.\n\n    {{#chart.gauge}}{\"value\": {{payload.temperature}}, \"max\": 40}{{/chart.gauge}}\n\nUse \"@payload.history\" to pass an array from the message. The layout is sized for a 600x448 panel; adjust widths for yours.",
+    "x": 220,
+    "y": 40,
+    "wires": []
+  },
+  {
+    "id": "odc-inject",
+    "type": "inject",
+    "z": "odc-tab",
+    "name": "every 15 min",
+    "props": [],
+    "repeat": "900",
+    "once": true,
+    "onceDelay": "5",
+    "x": 130,
+    "y": 100,
+    "wires": [
+      [
+        "odc-data"
+      ]
+    ]
+  },
+  {
+    "id": "odc-data",
+    "type": "function",
+    "z": "odc-tab",
+    "name": "sample data",
+    "func": "// Sample data: replace with your own sensors (MQTT, Home Assistant, HTTP, ...)\nconst hist = flow.get(\"history\") || [];\nconst temp = Math.round((18 + Math.random() * 6) * 10) / 10;\nhist.push(temp);\nwhile (hist.length > 24) hist.shift();\nflow.set(\"history\", hist);\n\nmsg.payload = {\n    title: \"Living room\",\n    time: new Date().toLocaleTimeString([], { hour: \"2-digit\", minute: \"2-digit\" }),\n    temperature: temp,\n    humidity: Math.round(40 + Math.random() * 20),\n    battery: 76,\n    history: hist.length > 1 ? hist : [temp, temp],\n    energy: [12, 18, 9, 22, 30, 26, 15]\n};\nreturn msg;",
+    "outputs": 1,
+    "x": 300,
+    "y": 100,
+    "wires": [
+      [
+        "odc-render"
+      ]
+    ]
+  },
+  {
+    "id": "odc-render",
+    "type": "opendisplay-render",
+    "z": "odc-tab",
+    "name": "dashboard",
+    "device": "odc-dev",
+    "template": "<div style=\"display:flex; flex-direction:column; flex:1; padding:16px\">\n  <div style=\"display:flex; justify-content:space-between; align-items:baseline\">\n    <span style=\"font-size:30px; font-weight:700\">{{payload.title}}</span>\n    <span style=\"font-size:18px\">{{payload.time}}</span>\n  </div>\n  <div style=\"display:flex; justify-content:space-between; align-items:center; margin-top:8px\">\n    {{#chart.gauge}}{\"value\": {{payload.temperature}}, \"min\": 0, \"max\": 40, \"unit\": \"°\", \"width\": 200,\n      \"zones\": [{\"upTo\": 16, \"color\": \"#0000ff\"}, {\"upTo\": 25, \"color\": \"#00ff00\"}, {\"color\": \"#ff0000\"}]}{{/chart.gauge}}\n    {{#chart.ring}}{\"value\": {{payload.humidity}}, \"unit\": \"%\", \"size\": 150, \"color\": \"#0000ff\"}{{/chart.ring}}\n    <div style=\"display:flex; flex-direction:column\">\n      <span style=\"font-size:16px\">Battery</span>\n      {{#chart.progress}}{\"value\": {{payload.battery}}, \"width\": 150, \"height\": 22, \"label\": true, \"unit\": \"%\",\n        \"zones\": [{\"upTo\": 20, \"color\": \"#ff0000\"}, {\"color\": \"#000000\"}]}{{/chart.progress}}\n    </div>\n  </div>\n  <div style=\"display:flex; justify-content:space-between; margin-top:12px\">\n    <div style=\"display:flex; flex-direction:column\">\n      <span style=\"font-size:16px\">Temperature, last 24h</span>\n      {{#chart.sparkline}}{\"values\": \"@payload.history\", \"width\": 270, \"height\": 140, \"showMinMax\": true}{{/chart.sparkline}}\n    </div>\n    <div style=\"display:flex; flex-direction:column\">\n      <span style=\"font-size:16px\">Energy this week (kWh)</span>\n      {{#chart.bars}}{\"values\": \"@payload.energy\", \"labels\": [\"M\",\"T\",\"W\",\"T\",\"F\",\"S\",\"S\"], \"width\": 270, \"height\": 140,\n        \"highlightAbove\": 25}{{/chart.bars}}\n    </div>\n  </div>\n</div>\n",
+    "sample": "{\n  \"payload\": {\n    \"title\": \"Living room\",\n    \"time\": \"09:30\",\n    \"temperature\": 21.4,\n    \"humidity\": 48,\n    \"battery\": 76,\n    \"history\": [\n      17.2,\n      16.8,\n      16.5,\n      16.9,\n      18.1,\n      19.6,\n      20.8,\n      21.9,\n      22.4,\n      22.1,\n      21.4\n    ],\n    \"energy\": [\n      12,\n      18,\n      9,\n      22,\n      30,\n      26,\n      15\n    ]\n  }\n}",
+    "engine": "satori",
+    "dither": "none",
+    "palette": "ideal",
+    "antialias": true,
+    "output": "preview",
+    "chromiumPath": "",
+    "fonts": "[]",
+    "x": 470,
+    "y": 100,
+    "wires": [
+      [
+        "odc-send",
+        "odc-preview"
+      ]
+    ]
+  },
+  {
+    "id": "odc-preview",
+    "type": "debug",
+    "z": "odc-tab",
+    "name": "preview PNG",
+    "active": false,
+    "complete": "payload",
+    "x": 660,
+    "y": 60,
+    "wires": []
+  },
+  {
+    "id": "odc-send",
+    "type": "opendisplay-send",
+    "z": "odc-tab",
+    "name": "",
+    "device": "odc-dev",
+    "refresh": "0",
+    "dither": "floyd-steinberg",
+    "palette": "ideal",
+    "compress": true,
+    "x": 650,
+    "y": 140,
+    "wires": [
+      [
+        "odc-done"
+      ]
+    ]
+  },
+  {
+    "id": "odc-done",
+    "type": "debug",
+    "z": "odc-tab",
+    "name": "result",
+    "active": true,
+    "complete": "payload",
+    "x": 820,
+    "y": 140,
+    "wires": []
+  }
+]

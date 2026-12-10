@@ -1,0 +1,27 @@
+<div style="display:flex; flex-direction:column; flex:1; padding:16px">
+  <div style="display:flex; justify-content:space-between; align-items:baseline">
+    <span style="font-size:30px; font-weight:700">{{payload.title}}</span>
+    <span style="font-size:18px">{{payload.time}}</span>
+  </div>
+  <div style="display:flex; justify-content:space-between; align-items:center; margin-top:8px">
+    {{#chart.gauge}}{"value": {{payload.temperature}}, "min": 0, "max": 40, "unit": "°", "width": 200,
+      "zones": [{"upTo": 16, "color": "#0000ff"}, {"upTo": 25, "color": "#00ff00"}, {"color": "#ff0000"}]}{{/chart.gauge}}
+    {{#chart.ring}}{"value": {{payload.humidity}}, "unit": "%", "size": 150, "color": "#0000ff"}{{/chart.ring}}
+    <div style="display:flex; flex-direction:column">
+      <span style="font-size:16px">Battery</span>
+      {{#chart.progress}}{"value": {{payload.battery}}, "width": 150, "height": 22, "label": true, "unit": "%",
+        "zones": [{"upTo": 20, "color": "#ff0000"}, {"color": "#000000"}]}{{/chart.progress}}
+    </div>
+  </div>
+  <div style="display:flex; justify-content:space-between; margin-top:12px">
+    <div style="display:flex; flex-direction:column">
+      <span style="font-size:16px">Temperature, last 24h</span>
+      {{#chart.sparkline}}{"values": "@payload.history", "width": 270, "height": 140, "showMinMax": true}{{/chart.sparkline}}
+    </div>
+    <div style="display:flex; flex-direction:column">
+      <span style="font-size:16px">Energy this week (kWh)</span>
+      {{#chart.bars}}{"values": "@payload.energy", "labels": ["M","T","W","T","F","S","S"], "width": 270, "height": 140,
+        "highlightAbove": 25}{{/chart.bars}}
+    </div>
+  </div>
+</div>

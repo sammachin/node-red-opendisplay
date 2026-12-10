@@ -201,5 +201,17 @@
     <p>Use the panel's pure colours (<code>#000000</code>, <code>#ffffff</code>, <code>#ff0000</code>,
         <code>#ffff00</code>, <code>#0000ff</code>, <code>#00ff00</code>) for crisp results. Other colours are matched to the nearest ink,
         or dithered if dithering is on.</p>
+    <h3>Charts</h3>
+    <p>Chart helpers draw SVG from values in the message. The section body is JSON options; <code>{{ }}</code> inside it is
+        filled from <code>msg</code>, and a string starting with <code>@</code> reads a value such as an array:</p>
+    <pre>{{#chart.gauge}}{"value": {{payload.temp}}, "max": 40, "unit": "°"}{{/chart.gauge}}
+{{#chart.ring}}{"value": {{payload.humidity}}, "unit": "%", "size": 150}{{/chart.ring}}
+{{#chart.progress}}{"value": {{payload.battery}}, "width": 150, "label": true}{{/chart.progress}}
+{{#chart.sparkline}}{"values": "@payload.history", "width": 300, "height": 100}{{/chart.sparkline}}
+{{#chart.bars}}{"values": "@payload.energy", "labels": ["M","T","W"], "highlightAbove": 25}{{/chart.bars}}</pre>
+    <p>Common options: <code>min</code>, <code>max</code>, <code>width</code>/<code>height</code> (or <code>size</code>) in pixels,
+        <code>color</code>, <code>zones</code> (<code>[{"upTo": 16, "color": "#0000ff"}, {"color": "#ff0000"}]</code>),
+        <code>label</code>, <code>unit</code>, <code>decimals</code>, <code>fontSize</code>. See the README for every option and
+        the <i>charts-dashboard</i> example flow.</p>
     <p>If several messages arrive while rendering, only the newest is rendered.</p>
 </script>

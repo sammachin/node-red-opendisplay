@@ -13,7 +13,35 @@ Node-RED nodes that render an HTML + Mustache template to an image and send it t
 | **render** | Fills an HTML template with values from `msg` (`{{payload.temp}}`), renders it at the display's size, reduces it to the panel's colours and packs the frame. Outputs a PNG preview in `msg.payload` and the frame in `msg.opendisplay`. Has a **Preview** button in the editor. |
 | **send** | Uploads `msg.opendisplay` (or any PNG in `msg.payload`) and waits for the refresh to finish. |
 
-Typical flow: `inject → render → send`. See `examples/temperature-display.json`.
+Typical flow: `inject → render → send`. See the examples in `examples/`.
+
+## Charts and gauges
+
+The render node has chart helpers that turn values from `msg` into SVG, so a template needs no function node
+to do the maths. Each is a Mustache section whose body is JSON options; `{{...}}` inside it is filled from `msg`
+(and escaped for JSON), and a string starting with `@` reads a value (such as an array) from `msg`:
+
+```html
+{{#chart.gauge}}{"value": {{payload.temperature}}, "min": 0, "max": 40, "unit": "°"}{{/chart.gauge}}
+{{#chart.sparkline}}{"values": "@payload.history", "width": 270, "height": 140}{{/chart.sparkline}}
+```
+
+![Dashboard using every helper](docs/dashboard-example.png)
+
+| Helper | Options (defaults) |
+|---|---|
+| `chart.gauge` | `value`, `min` (0), `max` (100), `width` (300), `thickness`, `sweep` (240°, 90–300), `color` (red) or `zones`, `track` (white), `label`, `unit`, `decimals`, `fontSize`, `showMinMax` (true) |
+| `chart.ring` | `value`, `min`, `max`, `size` (200), `thickness`, `color` (blue) or `zones`, `track`, `label`, `unit`, `decimals`, `fontSize` |
+| `chart.progress` | `value`, `min`, `max`, `width` (300), `height` (24), `color` (black) or `zones`, `label` (false; `true` shows the value), `unit`, `fontSize` |
+| `chart.bars` | `values`, `labels`, `width` (400), `height` (200), `color` (blue), `colors` (per bar), `highlightAbove` + `highlightColor` (red), `min` (0), `max`, `showValues` (true), `decimals`, `fontSize` (16), `gap` |
+| `chart.sparkline` | `values`, `width` (400), `height` (120), `color` (black), `strokeWidth` (3), `fill`, `dot` (true), `dotColor` (red), `min`, `max`, `showMinMax` (false), `decimals`, `fontSize` |
+
+`zones` colours a value by range: `[{"upTo": 16, "color": "#0000ff"}, {"upTo": 25, "color": "#00ff00"}, {"color": "#ff0000"}]`.
+Sizes are pixels. Stick to the panel's inks: light greys turn white on most panels.
+
+Examples to import (Menu → Import → Examples, or the files in `examples/`):
+- `temperature-display.json`: a simple text template.
+- `charts-dashboard.json`: the dashboard above, with a function node making sample data. Sized for 600x448.
 
 ## Renderers
 

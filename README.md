@@ -12,6 +12,8 @@ Node-RED nodes that render an HTML + Mustache template to an image and send it t
 | **opendisplay-device** (config) | A display, found by its `OD…` name, MAC address (Linux) or BLE id (macOS). **Scan** and **Read settings from display** fill in the resolution, colours and rotation, which are saved with the flow. |
 | **render** | Fills an HTML template with values from `msg` (`{{payload.temp}}`), renders it at the display's size, reduces it to the panel's colours and packs the frame. Outputs a PNG preview in `msg.payload` and the frame in `msg.opendisplay`. Has a **Preview** button in the editor. |
 | **send** | Uploads `msg.opendisplay` (or any PNG in `msg.payload`) and waits for the refresh to finish. |
+| **button** | Sends a message when a button on the display is pressed or its NFC tag is tapped (Bluetooth only). |
+| **led** | Flashes the display's LED in a colour or pattern. |
 
 Typical flow: `inject → render → send`. See the examples in `examples/`.
 
@@ -54,6 +56,23 @@ Emoji inside SVG chart labels (`gauge`, `ring`, `bars`, `sparkline`) are not sup
 `<img src="{{{payload.image}}}" style="width:200px; height:150px"/>`. The satori engine refuses URLs on private networks and does not
 draw WebP; fetch LAN images with an http request node (output: a binary buffer) and convert them with
 `"data:image/jpeg;base64," + msg.payload.toString("base64")`.
+
+## Buttons and LED
+
+Tags with buttons, NFC or an LED, such as the Solum M3 (nRF52811) range, can be used as inputs and signals. Press
+**Read settings from display** in the display settings to see what yours has. Import `examples/buttons-led.json` to try both.
+
+The **button** node outputs `{ "button": 1, "event": "press", "count": 1 }`. `event` is `press`, `release`, or `tap` with
+button `"nfc"`. The display announces these in its Bluetooth advertisements, so Node-RED scans all the time and must be in range;
+an odd press can be lost, and presses during an upload to the same display usually are.
+
+The **led** node takes a colour (`"green"`, `"#00ff00"`), `"off"`, or an object, with the node's settings as defaults:
+
+```json
+{ "colors": ["red", "blue"], "flashes": 5, "gap": 200, "brightness": 16 }
+```
+
+There is no permanent "on": nRF52811 tags stop any pattern after 10 seconds and ignore everything else until it ends.
 
 ## Renderers
 

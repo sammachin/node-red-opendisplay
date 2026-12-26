@@ -1,0 +1,74 @@
+<script type="text/javascript">
+    RED.nodes.registerType('opendisplay-button', {
+        category: 'OpenDisplay',
+        color: '#c7e9c0',
+        defaults: {
+            name: { value: '' },
+            device: { value: '', type: 'opendisplay-device', required: true },
+            button: { value: 'all' },
+            events: { value: 'press' }
+        },
+        inputs: 0,
+        outputs: 1,
+        icon: 'font-awesome/fa-hand-pointer-o',
+        paletteLabel: 'button',
+        label: function () {
+            if (this.name) return this.name;
+            return this.button === 'all' ? 'display buttons' : this.button === 'nfc' ? 'display NFC' : 'display button ' + this.button;
+        }
+    });
+</script>
+
+<script type="text/html" data-template-name="opendisplay-button">
+    <div class="form-row">
+        <label for="node-input-name"><i class="fa fa-tag"></i> Name</label>
+        <input type="text" id="node-input-name" placeholder="Name">
+    </div>
+    <div class="form-row">
+        <label for="node-input-device"><i class="fa fa-tablet"></i> Display</label>
+        <input type="text" id="node-input-device">
+    </div>
+    <div class="form-row">
+        <label for="node-input-button"><i class="fa fa-hand-pointer-o"></i> Button</label>
+        <select id="node-input-button" style="width:70%">
+            <option value="all">All, including NFC</option>
+            <option value="1">Button 1</option>
+            <option value="2">Button 2</option>
+            <option value="3">Button 3</option>
+            <option value="4">Button 4</option>
+            <option value="5">Button 5</option>
+            <option value="6">Button 6</option>
+            <option value="7">Button 7</option>
+            <option value="8">Button 8</option>
+            <option value="nfc">NFC tap</option>
+        </select>
+    </div>
+    <div class="form-row">
+        <label for="node-input-events"><i class="fa fa-bolt"></i> Send on</label>
+        <select id="node-input-events" style="width:70%">
+            <option value="press">Press</option>
+            <option value="release">Release</option>
+            <option value="both">Press and release</option>
+        </select>
+    </div>
+</script>
+
+<script type="text/html" data-help-name="opendisplay-button">
+    <p>Sends a message when a button on an OpenDisplay display is pressed, or its NFC tag is tapped.</p>
+    <h3>Outputs</h3>
+    <dl class="message-properties">
+        <dt>payload <span class="property-type">object</span></dt>
+        <dd><code>{ button, event, count }</code>. <code>button</code> is 1, 2, … or <code>"nfc"</code>;
+            <code>event</code> is <code>"press"</code>, <code>"release"</code> or <code>"tap"</code> (NFC).
+            <code>count</code> goes up with each press made in quick succession.</dd>
+        <dt>topic <span class="property-type">string</span></dt>
+        <dd><code>button/1</code>, <code>button/nfc</code>, …</dd>
+    </dl>
+    <h3>Details</h3>
+    <p>The display announces its buttons in Bluetooth advertisements, so this node scans all the time but does not connect.
+        It needs a display set up with <b>Bluetooth LE</b>, within range of the machine running Node-RED.</p>
+    <p>Buttons are numbered in the order they appear in the display's configuration. If you have not pressed
+        <b>Read settings from display</b> since updating these nodes, the node connects once at startup to read them.</p>
+    <p>Advertisements can be lost, so do not rely on every press arriving. Presses made while an image is being uploaded to
+        the same display are usually missed.</p>
+</script>

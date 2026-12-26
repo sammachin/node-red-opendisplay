@@ -1,0 +1,140 @@
+[
+  {
+    "id": "odb-tab",
+    "type": "tab",
+    "label": "OpenDisplay buttons and LED"
+  },
+  {
+    "id": "odb-dev",
+    "type": "opendisplay-device",
+    "name": "My tag",
+    "transport": "ble",
+    "target": "",
+    "host": "",
+    "port": 2446,
+    "display": "",
+    "debug": false
+  },
+  {
+    "id": "odb-button",
+    "type": "opendisplay-button",
+    "z": "odb-tab",
+    "name": "",
+    "device": "odb-dev",
+    "button": "all",
+    "events": "press",
+    "x": 140,
+    "y": 100,
+    "wires": [
+      [
+        "odb-switch",
+        "odb-debug"
+      ]
+    ]
+  },
+  {
+    "id": "odb-switch",
+    "type": "switch",
+    "z": "odb-tab",
+    "name": "which button?",
+    "property": "payload.button",
+    "propertyType": "msg",
+    "rules": [
+      {
+        "t": "eq",
+        "v": "1",
+        "vt": "num"
+      },
+      {
+        "t": "eq",
+        "v": "2",
+        "vt": "num"
+      }
+    ],
+    "checkall": "true",
+    "repair": false,
+    "outputs": 2,
+    "x": 340,
+    "y": 100,
+    "wires": [
+      [
+        "odb-green"
+      ],
+      [
+        "odb-two"
+      ]
+    ]
+  },
+  {
+    "id": "odb-green",
+    "type": "change",
+    "z": "odb-tab",
+    "name": "green",
+    "rules": [
+      {
+        "t": "set",
+        "p": "payload",
+        "pt": "msg",
+        "to": "green",
+        "tot": "str"
+      }
+    ],
+    "x": 510,
+    "y": 80,
+    "wires": [
+      [
+        "odb-led"
+      ]
+    ]
+  },
+  {
+    "id": "odb-two",
+    "type": "change",
+    "z": "odb-tab",
+    "name": "red, blue",
+    "rules": [
+      {
+        "t": "set",
+        "p": "payload",
+        "pt": "msg",
+        "to": "{\"colors\":[\"red\",\"blue\"],\"flashes\":3,\"gap\":200}",
+        "tot": "json"
+      }
+    ],
+    "x": 520,
+    "y": 120,
+    "wires": [
+      [
+        "odb-led"
+      ]
+    ]
+  },
+  {
+    "id": "odb-led",
+    "type": "opendisplay-led",
+    "z": "odb-tab",
+    "name": "",
+    "device": "odb-dev",
+    "color": "green",
+    "flashes": 2,
+    "gap": 300,
+    "brightness": 16,
+    "led": 1,
+    "x": 700,
+    "y": 100,
+    "wires": [
+      []
+    ]
+  },
+  {
+    "id": "odb-debug",
+    "type": "debug",
+    "z": "odb-tab",
+    "name": "button events",
+    "active": true,
+    "complete": "payload",
+    "x": 340,
+    "y": 160,
+    "wires": []
+  }
+]

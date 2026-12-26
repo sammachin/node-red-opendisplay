@@ -4,6 +4,7 @@ const ble = require('../lib/ble');
 const lan = require('../lib/lan');
 const P = require('../lib/protocol');
 const encoder = require('../lib/encoder');
+const io = require('../lib/io');
 
 // One operation at a time per display (connections to e-paper tags are slow and exclusive).
 const locks = new Map();
@@ -68,7 +69,7 @@ async function readDisplay(conn, log) {
     return withSession(conn, async (s) => {
         const firmware = await ble.readFirmware(s).catch(() => null);
         const cfg = await ble.readConfig(s);
-        return { display: cfg.displays[0], displays: cfg.displays, firmware, crcOk: cfg.crcOk, ...summarise(cfg) };
+        return { display: cfg.displays[0], displays: cfg.displays, firmware, crcOk: cfg.crcOk, io: io.parseIo(cfg.packets), ...summarise(cfg) };
     }, log);
 }
 
@@ -91,8 +92,8 @@ module.exports = function (RED) {
         this.getDisplay = async function () {
             if (node.cachedDisplay) return node.cachedDisplay;
             const r = await readDisplay(node.conn, log);
-            node.cachedDisplay = r.display;
-            return r.display;
+            node.cachedDisplay = { ...r.display, io: r.io };
+            return node.cachedDisplay;
         };
 
         this.upload = async function (frame, opts = {}) {
@@ -113,9 +114,29 @@ module.exports = function (RED) {
             }, log);
         };
 
+        /** Buttons, NFC and LEDs: saved with the settings, or read from the device once. */
+        this.getIo = async function () {
+            if (!node.cachedDisplay || !node.cachedDisplay.io) {
+                const r = await readDisplay(node.conn, log);
+                node.cachedDisplay = { ...(node.cachedDisplay || r.display), io: r.io };
+            }
+            return node.cachedDisplay.io;
+        };
+
+        /** Call onAdvertisement(manufacturerData) for each BLE advertisement. Resolves to a stop function. */
+        this.watch = async function (onAdvertisement) {
+            if (node.conn.transport !== 'ble') throw new Error('Button events need a display connected by Bluetooth');
+            checkConn(node.conn);
+            return ble.watch(node.conn.target, onAdvertisement);
+        };
+
+        this.flashLed = function (instance, pattern) {
+            return withSession(node.conn, (s) => ble.flashLed(s, instance, pattern), log);
+        };
+
         this.refreshSettings = async function () {
             const r = await readDisplay(node.conn, log);
-            node.cachedDisplay = r.display;
+            node.cachedDisplay = { ...r.display, io: r.io };
             return r;
         };
     }

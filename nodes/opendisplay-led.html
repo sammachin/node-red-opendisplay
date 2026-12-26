@@ -1,0 +1,80 @@
+<script type="text/javascript">
+    RED.nodes.registerType('opendisplay-led', {
+        category: 'OpenDisplay',
+        color: '#c7e9c0',
+        defaults: {
+            name: { value: '' },
+            device: { value: '', type: 'opendisplay-device', required: true },
+            color: { value: 'red', required: true },
+            flashes: { value: 3, required: true, validate: function (v) { return Number(v) >= 1 && Number(v) <= 254; } },
+            gap: { value: 300, required: true, validate: function (v) { return v !== '' && Number(v) >= 0 && Number(v) <= 25500; } },
+            brightness: { value: 16, required: true, validate: function (v) { return Number(v) >= 1 && Number(v) <= 16; } },
+            led: { value: 1, required: true, validate: function (v) { return Number(v) >= 1 && Number(v) <= 4; } }
+        },
+        inputs: 1,
+        outputs: 1,
+        icon: 'font-awesome/fa-lightbulb-o',
+        align: 'right',
+        paletteLabel: 'led',
+        label: function () { return this.name || 'flash LED ' + (this.color || ''); }
+    });
+</script>
+
+<script type="text/html" data-template-name="opendisplay-led">
+    <div class="form-row">
+        <label for="node-input-name"><i class="fa fa-tag"></i> Name</label>
+        <input type="text" id="node-input-name" placeholder="Name">
+    </div>
+    <div class="form-row">
+        <label for="node-input-device"><i class="fa fa-tablet"></i> Display</label>
+        <input type="text" id="node-input-device">
+    </div>
+    <div class="form-row">
+        <label for="node-input-color"><i class="fa fa-paint-brush"></i> Colour</label>
+        <input type="text" id="node-input-color" list="od-led-colors" placeholder="red or #ff0000">
+        <datalist id="od-led-colors">
+            <option value="red"><option value="green"><option value="blue"><option value="yellow"><option value="orange">
+            <option value="cyan"><option value="magenta"><option value="purple"><option value="white">
+        </datalist>
+    </div>
+    <div class="form-row">
+        <label for="node-input-flashes"><i class="fa fa-repeat"></i> Flashes</label>
+        <input type="number" id="node-input-flashes" min="1" max="254" style="width:90px">
+    </div>
+    <div class="form-row">
+        <label for="node-input-gap"><i class="fa fa-clock-o"></i> Gap (ms)</label>
+        <input type="number" id="node-input-gap" min="0" max="25500" step="100" style="width:90px">
+    </div>
+    <div class="form-row">
+        <label for="node-input-brightness"><i class="fa fa-sun-o"></i> Brightness</label>
+        <input type="number" id="node-input-brightness" min="1" max="16" style="width:90px"> <span>1 to 16</span>
+    </div>
+    <div class="form-row">
+        <label for="node-input-led"><i class="fa fa-lightbulb-o"></i> LED number</label>
+        <input type="number" id="node-input-led" min="1" max="4" style="width:90px">
+    </div>
+</script>
+
+<script type="text/html" data-help-name="opendisplay-led">
+    <p>Flashes the LED on an OpenDisplay display. The node's settings are used for anything the message leaves out.</p>
+    <h3>Inputs</h3>
+    <dl class="message-properties">
+        <dt class="optional">payload <span class="property-type">string | object | boolean</span></dt>
+        <dd>
+            <ul>
+                <li>A colour: <code>"green"</code> or <code>"#00ff00"</code></li>
+                <li><code>"off"</code> or <code>false</code> to stop</li>
+                <li>An object: <code>{ color, flashes, gap, brightness, length, led }</code></li>
+                <li>Up to three colours in turn: <code>{ colors: ["red", "blue"], flashes: 5, gap: 200 }</code></li>
+            </ul>
+            Any other payload flashes the LED with the node's settings.
+        </dd>
+    </dl>
+    <p><code>gap</code> is the dark time between flashes in milliseconds, in steps of 100; 0 looks like a steady light.
+        <code>length</code> (1 to 15) is how long each flash lasts; the default, 15, is about 170 ms at full brightness.</p>
+    <h3>Outputs</h3>
+    <p>The message is passed on once the display accepts the pattern.</p>
+    <h3>Details</h3>
+    <p>There is no permanent "on" state. Tags based on the nRF52811 (such as Solum M3) stop any pattern after 10 seconds, and
+        do not respond to anything else, including "off", until it ends. Show lasting state on the screen instead.</p>
+</script>

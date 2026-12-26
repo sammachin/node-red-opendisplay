@@ -104,14 +104,14 @@
                 $status.text('Connecting and reading settings…');
                 $.ajax({ url: 'opendisplay/read', method: 'POST', contentType: 'application/json', data: JSON.stringify(req) })
                     .done(function (r) {
-                        node._display = r.display;
+                        node._display = Object.assign({}, r.display, { io: r.io });
                         $('#node-config-input-od-width').val(r.display.width);
                         $('#node-config-input-od-height').val(r.display.height);
                         $scheme.val(r.display.colorScheme);
                         $('#node-config-input-od-rotation').val(r.display.rotation);
                         $('#node-config-input-od-compress').prop('checked', !!(r.display.transmissionModes & 3));
                         const fw = r.firmware && r.firmware.major !== undefined ? `, firmware ${r.firmware.major}.${r.firmware.minor}` : '';
-                        $status.text(`Read: ${r.display.width}x${r.display.height} ${r.schemeName}, draw at ${r.logical.width}x${r.logical.height}, ${r.frameSize} byte frame${fw}.`);
+                        $status.text(`Read: ${r.display.width}x${r.display.height} ${r.schemeName}, draw at ${r.logical.width}x${r.logical.height}, ${r.frameSize} byte frame${fw}. Buttons: ${r.io.buttons.length}, LEDs: ${r.io.leds}${r.io.nfc ? ', NFC' : ''}.`);
                     })
                     .fail(function (xhr) {
                         $status.text('Read failed: ' + ((xhr.responseJSON && xhr.responseJSON.error) || xhr.statusText));

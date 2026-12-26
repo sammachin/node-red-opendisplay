@@ -28,7 +28,9 @@
     "nodes": {
       "opendisplay-device": "nodes/opendisplay-device.js",
       "opendisplay-render": "nodes/opendisplay-render.js",
-      "opendisplay-send": "nodes/opendisplay-send.js"
+      "opendisplay-send": "nodes/opendisplay-send.js",
+      "opendisplay-button": "nodes/opendisplay-button.js",
+      "opendisplay-led": "nodes/opendisplay-led.js"
     }
   },
   "dependencies": {

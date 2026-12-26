@@ -44,6 +44,6 @@
     "satori-html": "^0.3.2"
   },
   "optionalDependencies": {
-    "@abandonware/noble": "^1.9.2-26"
+    "@stoprocent/noble": "^2.8.0"
   }
 }

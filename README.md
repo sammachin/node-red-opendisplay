@@ -103,14 +103,14 @@ On macOS, allow **Local Network** access for the app that runs Node-RED.
 
 ## Bluetooth
 
-Uses [`@abandonware/noble`](https://github.com/abandonware/noble). On Linux/Raspberry Pi give Node a capability so it
+Uses [`@stoprocent/noble`](https://github.com/stoprocent/noble), which comes ready built for Raspberry Pi. On Linux/Raspberry Pi give Node a capability so it
 does not need root:
 
 ```bash
 sudo setcap cap_net_raw+eip $(eval readlink -f $(which node))
 ```
 
-Bluetooth runs in its own process, started when first needed, because the library can block for many seconds while it
+Bluetooth runs in its own process, started when first needed, because the library can block while it
 connects. It listens for buttons whenever it has nothing to send and does one thing at a time: LED messages go before
 waiting images, and a newer LED message or image replaces one still waiting for the same display. If it crashes or
 hangs, the message being sent fails with an error and the process is restarted.

@@ -128,7 +128,7 @@ const tick = (ms = 10) => new Promise((r) => setTimeout(r, ms));
 
 test('button watch and LED share the adapter', async () => {
     const { n, p, char } = fakeNoble();
-    const id = require.resolve('@abandonware/noble');
+    const id = require.resolve('@stoprocent/noble');
     const bleId = require.resolve('../lib/ble');
     const saved = require.cache[id], savedBle = require.cache[bleId];
     require.cache[id] = { id, filename: id, loaded: true, exports: n };

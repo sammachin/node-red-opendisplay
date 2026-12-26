@@ -26,6 +26,7 @@ function runWorker() {
             connectAsync: async () => {
                 if (name === 'ODBAD001') Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0); // blocked for good
                 if (name === 'ODBAD002') process.exit(7);
+                if (name === 'ODBAD004') { p.cancelConnect = () => {}; return new Promise(() => {}); }
                 if (name === 'ODBAD003') Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 500);
             },
             disconnectAsync: async () => {},
@@ -34,9 +35,11 @@ function runWorker() {
         // Every advertisement carries the number of commands received
         setInterval(() => { if (n.scanning) { md[2] = count; n.emit('discover', p); } }, 10);
     };
-    ['OD000001', 'ODBAD001', 'ODBAD002', 'ODBAD003'].forEach(tag);
-    const id = require.resolve('@abandonware/noble');
+    ['OD000001', 'ODBAD001', 'ODBAD002', 'ODBAD003', 'ODBAD004'].forEach(tag);
+    const id = require.resolve('@stoprocent/noble');
     require.cache[id] = { id, filename: id, loaded: true, exports: n };
+    const ble = require('../lib/ble'), connect = ble.connect;
+    ble.connect = (target, o) => connect(target, { ...o, timeout: 1000 });
     require('../lib/ble-worker');
 }
 
@@ -66,7 +69,7 @@ function runTests() {
         assert.deepStrictEqual(heard, [0, 1], 'repeats are not passed on');
         const stop2 = await c.watch('OD000001', (md) => second.push(md[2]));
         assert.deepStrictEqual(second, [1], 'a second listener gets the current state');
-        assert.deepStrictEqual((await c.scan(0.2)).length, 4);
+        assert.deepStrictEqual((await c.scan(0.2)).length, 5);
         await stop2(); await stop();
         assert.strictEqual(c.last.size, 0);
     }));
@@ -98,6 +101,14 @@ function runTests() {
         const m = heard.length;
         await until(() => heard.length > m, 'heard after the crash');
         assert.strictEqual(down.length, 2);
+    }));
+
+    test('a connection that times out gets a new process', { timeout: 60000 }, using({}, async (c) => {
+        await c.scan(0.1);
+        const first = c.child;
+        await assert.rejects(c.job('led', 'ODBAD004', LED), /Timed out connecting/);
+        assert.notStrictEqual(c.child, first);
+        assert.deepStrictEqual(await c.job('led', 'OD000001', LED), {});
     }));
 
     test('LED jobs go first and newer jobs replace waiting ones', using({}, async (c) => {

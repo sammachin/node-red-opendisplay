@@ -64,7 +64,9 @@ Tags with buttons, NFC or an LED, such as the Solum M3 (nRF52811) range, can be 
 
 The **button** node outputs `{ "button": 1, "event": "press", "count": 1 }`. `event` is `press`, `release`, or `tap` with
 button `"nfc"`. The display announces these in its Bluetooth advertisements, so Node-RED scans all the time and must be in range;
-an odd press can be lost. Scanning stops while Node-RED is connected to any Bluetooth display, so presses during an upload are usually missed.
+an odd press can be lost. Listening pauses
+while Node-RED is connected to any Bluetooth display. A press made meanwhile is reported afterwards if the tag counted it,
+but several presses may come through as one.
 
 The **led** node takes a colour (`"green"`, `"#00ff00"`), `"off"`, or an object, with the node's settings as defaults:
 
@@ -107,6 +109,11 @@ does not need root:
 ```bash
 sudo setcap cap_net_raw+eip $(eval readlink -f $(which node))
 ```
+
+Bluetooth runs in its own process, started when first needed, because the library can block for many seconds while it
+connects. It listens for buttons whenever it has nothing to send and does one thing at a time: LED messages go before
+waiting images, and a newer LED message or image replaces one still waiting for the same display. If it crashes or
+hangs, the message being sent fails with an error and the process is restarted.
 
 On macOS, allow Bluetooth for the app that runs Node-RED (Terminal, etc.) when prompted.
 

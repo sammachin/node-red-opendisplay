@@ -1,5 +1,6 @@
 'use strict';
 
+const { asError } = require('../lib/errors');
 const { ButtonTracker } = require('../lib/io');
 
 const RETRY_MS = 30000;
@@ -45,11 +46,17 @@ module.exports = function (RED) {
                         node.status({ fill: 'green', shape: 'dot', text: `${e.button === 'nfc' ? 'NFC' : 'button ' + e.button} ${e.event}` });
                         node.send({ topic: `button/${e.button}`, payload: e });
                     }
+                }, (message) => { // it carries on by itself, and presses are counted, so keep the tracker
+                    if (closed) return;
+                    heard = false;
+                    node.status({ fill: 'yellow', shape: 'ring', text: 'restarting Bluetooth' });
+                    node.warn(message);
                 });
                 if (closed) { await s(); return; }
                 stop = s;
                 if (!heard) node.status({ fill: 'yellow', shape: 'ring', text: 'waiting for display' });
-            } catch (err) {
+            } catch (e) {
+                const err = asError(e);
                 if (closed) return;
                 node.status({ fill: 'red', shape: 'ring', text: err.message.slice(0, 40) });
                 node.error(err.message);

@@ -1,5 +1,6 @@
 'use strict';
 
+const { asError } = require('../lib/errors');
 const { ledOptions, ledPattern } = require('../lib/io');
 
 module.exports = function (RED) {
@@ -17,11 +18,13 @@ module.exports = function (RED) {
                 if (!Number.isInteger(led) || led < 1 || led > 4) throw new Error('LED number must be 1 to 4');
                 const pattern = ledPattern(o);
                 node.status({ fill: 'blue', shape: 'dot', text: 'sending' });
-                await node.device.flashLed(led - 1, pattern);
+                const result = await node.device.flashLed(led - 1, pattern);
+                if (result && result.superseded) { done(); return; } // a newer message took its place
                 node.status({ fill: 'green', shape: 'dot', text: o.off ? 'off' : `sent ${[].concat(o.colors || o.color).join(', ')}` });
                 send(msg);
                 done();
-            } catch (err) {
+            } catch (e) {
+                const err = asError(e);
                 node.status({ fill: 'red', shape: 'ring', text: err.message.slice(0, 40) });
                 done(err);
             }

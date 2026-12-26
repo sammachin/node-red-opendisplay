@@ -1,5 +1,6 @@
 'use strict';
 
+const { asError } = require('../lib/errors');
 const renderer = require('../lib/renderer');
 const encoder = require('../lib/encoder');
 
@@ -66,7 +67,8 @@ module.exports = function (RED) {
             if (busy || !pending.length) return;
             busy = true;
             const { msg, send, done } = pending.shift();
-            try { await handle(msg, send, done); } catch (err) {
+            try { await handle(msg, send, done); } catch (e) {
+                const err = asError(e);
                 node.status({ fill: 'red', shape: 'ring', text: err.message.slice(0, 40) });
                 done(err);
             }

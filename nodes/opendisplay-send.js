@@ -1,5 +1,6 @@
 'use strict';
 
+const { asError } = require('../lib/errors');
 const renderer = require('../lib/renderer');
 const encoder = require('../lib/encoder');
 
@@ -53,6 +54,11 @@ module.exports = function (RED) {
                         }
                     }
                 });
+                if (result.superseded) {
+                    node.status({ fill: 'grey', shape: 'ring', text: 'replaced by a newer image' });
+                    done();
+                    return;
+                }
                 const secs = ((Date.now() - t0) / 1000).toFixed(1);
                 node.status(result.refreshConfirmed === false
                     ? { fill: 'green', shape: 'ring', text: `sent in ${secs}s (refresh not confirmed)` }
@@ -61,7 +67,8 @@ module.exports = function (RED) {
                 delete msg.opendisplay;
                 send(msg);
                 done();
-            } catch (err) {
+            } catch (e) {
+                const err = asError(e);
                 node.status({ fill: 'red', shape: 'ring', text: err.message.slice(0, 40) });
                 done(err);
             }

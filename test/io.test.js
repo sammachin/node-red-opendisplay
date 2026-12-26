@@ -113,7 +113,13 @@ function fakeNoble() {
             return p.stall ? new Promise((_, reject) => { p.cancelConnect = () => { p.cancelled = true; reject(new Error('connection canceled!')); }; }) : Promise.resolve();
         },
         disconnectAsync: async () => {},
-        discoverSomeServicesAndCharacteristicsAsync: async () => ({ characteristics: [char] })
+        discoverSomeServicesAndCharacteristicsAsync: () => {
+            p.discoveries = (p.discoveries || 0) + 1;
+            const fault = (p.faults || []).shift();
+            if (fault === 'empty') return Promise.reject('Could not find all requested services'); // noble rejects with a string
+            if (fault === 'drop') { setImmediate(() => p.emit('disconnect')); return new Promise(() => {}); }
+            return Promise.resolve({ characteristics: [char] });
+        }
     });
     n.advertise = (bytes) => { if (n.scanning) { p.advertisement.manufacturerData = md(bytes); n.emit('discover', p); } };
     return { n, p, char };
@@ -158,11 +164,41 @@ test('button watch and LED share the adapter', async () => {
         await tick(1100);
         assert.strictEqual(n.scanning, true, 'scan restarts after being lost');
 
+        // The link opens but is unusable at first
+        p.discoveries = 0;
+        p.faults = ['empty', 'drop'];
+        const again = await ble.connect('OD123456');
+        assert.strictEqual(p.discoveries, 3, 'retried');
+        await again.close();
+        p.faults = ['empty', 'empty', 'empty'];
+        await assert.rejects(ble.connect('OD123456'), (e) => e instanceof Error && /Could not find all requested services/.test(e.message));
+        await tick();
+        assert.strictEqual(n.scanning, true, 'scan resumes after giving up');
+        assert.strictEqual(p.listenerCount('disconnect'), 0);
+        assert.strictEqual(char.listenerCount('data'), 0);
+
         await stop();
         assert.strictEqual(n.scanning, false);
         assert.strictEqual(n.listenerCount('discover'), 0);
     } finally {
         if (saved) require.cache[id] = saved; else delete require.cache[id];
         if (savedBle) require.cache[bleId] = savedBle; else delete require.cache[bleId];
+    }
+});
+
+test('LED node reports a failure that is not an Error instead of crashing Node-RED', async () => {
+    for (const [thrown, text] of [['Could not find all requested services', /Could not find/], [undefined, /Unknown error/]]) {
+        let Node;
+        const RED = { nodes: {
+            createNode: (node) => { EventEmitter.call(node); Object.setPrototypeOf(Object.getPrototypeOf(node), EventEmitter.prototype); node.status = (s) => { node.last = s; }; },
+            getNode: () => ({ flashLed: () => Promise.reject(thrown) }),
+            registerType: (_, c) => { Node = c; }
+        } };
+        require('../nodes/opendisplay-led')(RED);
+        const node = new Node({ device: 'd' });
+        const err = await new Promise((done) => node.emit('input', { payload: 'red' }, () => {}, done));
+        assert.ok(err instanceof Error);
+        assert.match(err.message, text);
+        assert.match(node.last.text, text);
     }
 });

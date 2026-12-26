@@ -101,13 +101,17 @@ function fakeNoble() {
         subscribeAsync: async () => {}, unsubscribeAsync: async () => {},
         writeAsync: async (b) => {
             char.written.push(b.toString('hex'));
+            if (n.scanning) return new Promise(() => {}); // a busy scan starves the connection
             setImmediate(() => char.emit('data', b[2] === 0 ? hex('00730000') : hex('ff730200')));
         }
     });
     const p = new EventEmitter();
     Object.assign(p, {
         id: 'abc', address: 'aa:bb', rssi: -50, mtu: 247, advertisement: { localName: 'OD123456', manufacturerData: md({}) },
-        connectAsync: async () => { p.scanningAtConnect = n.scanning; },
+        connectAsync: () => {
+            p.scanningAtConnect = n.scanning;
+            return p.stall ? new Promise((_, reject) => { p.cancelConnect = () => { p.cancelled = true; reject(new Error('connection canceled!')); }; }) : Promise.resolve();
+        },
         disconnectAsync: async () => {},
         discoverSomeServicesAndCharacteristicsAsync: async () => ({ characteristics: [char] })
     });
@@ -130,7 +134,16 @@ test('button watch and LED share the adapter', async () => {
         n.advertise({ 0: 0x88 });
         assert.deepStrictEqual(heard, [0x88]);
 
+        p.stall = true;
+        await assert.rejects(ble.connect('OD123456', { timeout: 50 }), /Timed out connecting/);
+        assert.strictEqual(p.cancelled, true, 'the stalled attempt is cancelled');
+        await tick();
+        assert.strictEqual(n.scanning, true, 'scan resumes after a failed connection');
+        p.stall = false;
+
         const s = await ble.connect('OD123456');
+        await tick();
+        assert.strictEqual(n.scanning, false, 'scan stays off while connected');
         assert.strictEqual(p.scanningAtConnect, false, 'scan is held while connecting');
         await ble.flashLed(s, 0, io.ledPattern({ color: 'red', flashes: 3, gap: 300 }));
         assert.strictEqual(char.written[0], '007300f1e00f030000000000000200');

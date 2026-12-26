@@ -64,7 +64,7 @@ Tags with buttons, NFC or an LED, such as the Solum M3 (nRF52811) range, can be 
 
 The **button** node outputs `{ "button": 1, "event": "press", "count": 1 }`. `event` is `press`, `release`, or `tap` with
 button `"nfc"`. The display announces these in its Bluetooth advertisements, so Node-RED scans all the time and must be in range;
-an odd press can be lost, and presses during an upload to the same display usually are.
+an odd press can be lost. Scanning stops while Node-RED is connected to any Bluetooth display, so presses during an upload are usually missed.
 
 The **led** node takes a colour (`"green"`, `"#00ff00"`), `"off"`, or an object, with the node's settings as defaults:
 

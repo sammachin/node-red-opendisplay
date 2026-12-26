@@ -201,6 +201,11 @@
     <p>Use the panel's pure colours (<code>#000000</code>, <code>#ffffff</code>, <code>#ff0000</code>,
         <code>#ffff00</code>, <code>#0000ff</code>, <code>#00ff00</code>) for crisp results. Other colours are matched to the nearest ink,
         or dithered if dithering is on.</p>
+    <h3>Emoji and images</h3>
+    <p>Unicode emoji work in the template and in message values. Turn dithering on so pale emoji such as clouds stay visible.
+        Emoji are not supported inside SVG chart labels.</p>
+    <p>Images: <code>&lt;img src="{{{payload.image}}}" style="width:200px; height:150px"/&gt;</code>, using a public URL or a
+        PNG, JPEG or SVG data URI. Use triple braces so the URL is not escaped.</p>
     <h3>Charts</h3>
     <p>Chart helpers draw SVG from values in the message. The section body is JSON options; <code>{{ }}</code> inside it is
         filled from <code>msg</code>, and a string starting with <code>@</code> reads a value such as an array:</p>

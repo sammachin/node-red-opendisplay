@@ -1,6 +1,6 @@
 {
   "name": "@sammachin/node-red-opendisplay",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Node-RED nodes to render HTML/Mustache templates and send them to OpenDisplay e-paper displays over BLE or WiFi",
   "scripts": {
     "test": "node --test test/"
@@ -34,6 +34,7 @@
   "dependencies": {
     "@fontsource/inter": "^5.3.1",
     "@resvg/resvg-js": "^2.6.2",
+    "@twemoji/svg": "^15.0.0",
     "bonjour-service": "^1.4.4",
     "mustache": "^4.2.0",
     "pngjs": "^7.0.0",

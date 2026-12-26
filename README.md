@@ -43,6 +43,18 @@ Examples to import (Menu → Import → Examples, or the files in `examples/`):
 - `temperature-display.json`: a simple text template.
 - `charts-dashboard.json`: the dashboard above, with a function node making sample data. Sized for 600x448.
 
+## Emoji and images
+
+Unicode emoji work in templates and in `msg` values (`☀️ {{payload.icon}}`), with no network needed. The satori
+engine draws them with [Twemoji](https://github.com/jdecked/twemoji) (artwork CC-BY 4.0); Chromium uses the system's emoji font.
+Turn dithering on in the render node if you use them: without it, pale parts such as clouds turn white.
+Emoji inside SVG chart labels (`gauge`, `ring`, `bars`, `sparkline`) are not supported; put them in the HTML beside the chart.
+
+`<img>` takes a public URL, or a PNG, JPEG or SVG data URI. Give it a size, and use triple braces so the URL is not escaped:
+`<img src="{{{payload.image}}}" style="width:200px; height:150px"/>`. The satori engine refuses URLs on private networks and does not
+draw WebP; fetch LAN images with an http request node (output: a binary buffer) and convert them with
+`"data:image/jpeg;base64," + msg.payload.toString("base64")`.
+
 ## Renderers
 
 - **Satori** (default): pure JS/WASM, fast (~150 ms for 800x480) and runs anywhere. Supports a subset of CSS:
